@@ -8,12 +8,14 @@ from app.core.config import get_settings
 from app.core.deps import get_current_user
 from app.db.session import get_session
 from app.models import User
-from app.schemas.conversation import UploadResponse
 from app.schemas.artifact import ArtifactRead
+from app.schemas.conversation import UploadResponse
 from app.services.artifact_service import ArtifactService
 from app.services.conversation_service import ConversationService
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
+
+ALLOWED_UPLOAD_SUFFIXES = (".csv", ".xlsx")
 
 
 @router.post("/csv", response_model=UploadResponse)
@@ -23,8 +25,8 @@ async def upload_csv(
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> UploadResponse:
-    if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="当前只支持上传 CSV 文件。")
+    if not file.filename or not file.filename.lower().endswith(ALLOWED_UPLOAD_SUFFIXES):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="当前仅支持上传 CSV 或 XLSX 文件。")
 
     if conversation_id:
         conversation = ConversationService.get_conversation_or_404(session, current_user, conversation_id)
@@ -44,7 +46,7 @@ async def upload_csv(
         None,
         "csv_upload",
         file.filename,
-        mime_type="text/csv",
+        mime_type=file.content_type or "application/octet-stream",
         file_path=str(target_path),
     )
     ConversationService.touch_conversation(session, conversation)

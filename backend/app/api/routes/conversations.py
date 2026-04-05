@@ -1,7 +1,8 @@
 import asyncio
 import json
+from contextlib import suppress
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlmodel import Session
 
@@ -19,12 +20,13 @@ from app.schemas.conversation import (
 )
 from app.services.conversation_service import ConversationService
 from app.services.settings_service import SettingsService
+from app.utils.serialization import to_jsonable
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 
 def _sse_format(event: str, data: dict) -> str:
-    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+    return f"event: {event}\ndata: {json.dumps(to_jsonable(data), ensure_ascii=False, allow_nan=False)}\n\n"
 
 
 @router.get("", response_model=list[ConversationSummary])
@@ -72,6 +74,7 @@ def get_conversation(
 async def create_message(
     conversation_id: str,
     payload: MessageCreate,
+    request: Request,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
@@ -95,25 +98,29 @@ async def create_message(
     )
 
     event_queue: asyncio.Queue = asyncio.Queue()
+    current_user_id = current_user.id
+    conversation_id_ref = conversation.id
+    user_message_id = user_message.id
+    assistant_message_id = assistant_message.id
 
     async def run_agent_task() -> None:
         with Session(engine) as task_session:
-            task_user = task_session.get(User, current_user.id)
-            task_conversation = task_session.get(Conversation, conversation.id)
-            task_user_message = task_session.get(Message, user_message.id)
-            task_assistant_message = task_session.get(Message, assistant_message.id)
+            task_user = task_session.get(User, current_user_id)
+            task_conversation = task_session.get(Conversation, conversation_id_ref)
+            task_user_message = task_session.get(Message, user_message_id)
+            task_assistant_message = task_session.get(Message, assistant_message_id)
 
             if not all([task_user, task_conversation, task_user_message, task_assistant_message]):
                 await event_queue.put(
                     {
                         "event": "error",
                         "data": {
-                            "message_id": assistant_message.id,
+                            "message_id": assistant_message_id,
                             "detail": "分析任务初始化失败，会话上下文未找到。",
                         },
                     }
                 )
-                await event_queue.put({"event": "done", "data": {"message_id": assistant_message.id}})
+                await event_queue.put({"event": "done", "data": {"message_id": assistant_message_id}})
                 return
 
             task_runtime_config = SettingsService.resolve_runtime_config(task_session, task_user)
@@ -131,12 +138,22 @@ async def create_message(
                 },
             )
             while True:
-                item = await event_queue.get()
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await asyncio.wait_for(event_queue.get(), timeout=0.5)
+                except asyncio.TimeoutError:
+                    if task.done():
+                        break
+                    continue
                 if item["event"] == "done":
                     break
                 yield _sse_format(item["event"], item["data"])
         finally:
-            await task
+            if not task.done():
+                task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
     return StreamingResponse(
         event_generator(),

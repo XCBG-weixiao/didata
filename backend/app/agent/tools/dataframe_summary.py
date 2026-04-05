@@ -1,7 +1,7 @@
 import pandas as pd
-
 from app.agent.schemas import ToolResult
 from app.agent.tools.base import BaseTool
+from app.utils.tabular import read_tabular_file
 from app.utils.serialization import to_jsonable
 
 
@@ -11,7 +11,7 @@ class DataframeSummaryTool(BaseTool):
 
     async def run(self, payload: dict[str, object]) -> ToolResult:
         file_path = str(payload["file_path"])
-        df = pd.read_csv(file_path)
+        df = read_tabular_file(file_path)
 
         column_profiles: list[dict[str, object]] = []
         date_candidates: list[str] = []
@@ -22,17 +22,18 @@ class DataframeSummaryTool(BaseTool):
                 "name": column,
                 "dtype": str(series.dtype),
                 "missing": int(series.isna().sum()),
-                "missing_rate": round(float(series.isna().mean()), 4),
+                "missing_rate": round(float(series.isna().mean()), 4) if len(series) else 0.0,
                 "unique": int(series.nunique(dropna=True)),
                 "sample_values": to_jsonable(series.dropna().head(3).tolist()),
             }
             column_profiles.append(profile)
 
-            normalized = column.lower()
+            normalized = str(column).lower()
             if any(token in normalized for token in ["date", "time", "day", "month", "日期", "时间"]):
                 date_candidates.append(column)
 
-        numeric_summary = to_jsonable(df.describe(include="number").fillna(0).to_dict())
+        numeric_df = df.select_dtypes(include="number")
+        numeric_summary = to_jsonable(numeric_df.describe().fillna(0).to_dict()) if not numeric_df.empty else {}
 
         return ToolResult(
             tool_name=self.name,

@@ -1,21 +1,16 @@
 "use client";
 
-import { FileUp, MessageSquarePlus, Sparkles } from "lucide-react";
-import { useRef } from "react";
+import { MessageSquarePlus } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn, formatDateTime } from "@/lib/utils";
 import { ConversationSummary } from "@/lib/types";
+import { cn, formatDateTime } from "@/lib/utils";
 
 interface ConversationSidebarProps {
   conversations: ConversationSummary[];
   selectedConversationId?: string;
   onSelectConversation: (conversationId: string) => void;
   onCreateConversation: () => void;
-  onUploadCsv: (file: File) => void;
-  isUploading: boolean;
-  currentAttachmentName?: string | null;
 }
 
 export function ConversationSidebar({
@@ -23,82 +18,49 @@ export function ConversationSidebar({
   selectedConversationId,
   onSelectConversation,
   onCreateConversation,
-  onUploadCsv,
-  isUploading,
-  currentAttachmentName,
 }: ConversationSidebarProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
   return (
-    <aside className="flex h-full flex-col border-r border-border/70 bg-surface/60">
-      <div className="flex items-center justify-between gap-3 border-b border-border/70 p-4">
-        <div>
-          <div className="text-xs font-semibold tracking-[0.24em] text-muted-foreground">SESSIONS</div>
-          <div className="mt-2 text-lg font-semibold text-foreground">会话历史</div>
-        </div>
-        <Button variant="secondary" size="icon" onClick={onCreateConversation}>
-          <MessageSquarePlus className="size-4" />
-        </Button>
-      </div>
-
-      <div className="p-4">
-        <Button
-          variant="outline"
-          className="w-full justify-start rounded-2xl"
-          onClick={() => inputRef.current?.click()}
-          disabled={isUploading}
-        >
-          <FileUp className="size-4" />
-          {isUploading ? "上传中..." : "上传 CSV"}
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".csv"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) {
-              onUploadCsv(file);
-              event.target.value = "";
-            }
-          }}
-        />
-        <div className="mt-3 rounded-2xl border border-border/70 bg-surface-2/80 p-4">
-          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-            <Sparkles className="size-4 text-primary" />
-            Happy Path 建议
+    <aside className="flex h-full min-h-0 flex-col border-r border-border/70 bg-slate-950/55">
+      <div className="border-b border-border/70 bg-slate-950/35 px-3.5 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-semibold tracking-[0.28em] text-muted-foreground">SESSIONS</div>
+            <div className="mt-1.5 text-base font-semibold text-foreground">会话历史</div>
           </div>
-          <p className="mt-2 text-xs leading-6 text-muted-foreground">
-            先上传 `sample-data/sales_demo.csv`，再输入“帮我分析销售趋势并给出关键洞察”。
-          </p>
-          {currentAttachmentName ? (
-            <div className="mt-3">
-              <Badge variant="outline">{currentAttachmentName}</Badge>
-            </div>
-          ) : null}
+          <Button variant="secondary" size="icon" onClick={onCreateConversation} className="size-9">
+            <MessageSquarePlus className="size-4" />
+          </Button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
-        <div className="flex flex-col gap-2">
-          {conversations.map((conversation) => (
-            <button
-              key={conversation.id}
-              type="button"
-              onClick={() => onSelectConversation(conversation.id)}
-              className={cn(
-                "rounded-[1.5rem] border px-4 py-3 text-left transition",
-                selectedConversationId === conversation.id
-                  ? "border-primary/40 bg-primary/10"
-                  : "border-border/70 bg-surface-2/60 hover:bg-surface-2",
-              )}
-            >
-              <div className="line-clamp-1 text-sm font-medium text-foreground">{conversation.title}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{formatDateTime(conversation.updated_at)}</div>
-            </button>
-          ))}
-        </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        {conversations.length === 0 ? (
+          <div className="rounded-[1.4rem] border border-dashed border-border/70 bg-slate-900/55 px-4 py-8 text-center">
+            <div className="text-sm font-medium text-foreground">还没有会话</div>
+            <p className="mt-2 text-[12px] leading-6 text-muted-foreground">
+              点击右上角按钮新建对话，或在聊天区上传文件后直接提问。
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {conversations.map((conversation) => (
+              <button
+                key={conversation.id}
+                type="button"
+                onClick={() => onSelectConversation(conversation.id)}
+                className={cn(
+                  "rounded-[1.25rem] border px-3.5 py-3 text-left transition duration-200",
+                  selectedConversationId === conversation.id
+                    ? "border-primary/45 bg-primary/10 shadow-[0_0_0_1px_rgba(34,211,238,0.08)]"
+                    : "border-border/70 bg-slate-900/55 hover:bg-slate-900/75",
+                )}
+              >
+                <div className="line-clamp-1 text-[13px] font-medium text-foreground">{conversation.title}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{formatDateTime(conversation.updated_at)}</div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </aside>
   );

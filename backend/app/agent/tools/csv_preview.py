@@ -2,6 +2,7 @@ import pandas as pd
 
 from app.agent.schemas import ToolResult
 from app.agent.tools.base import BaseTool
+from app.utils.tabular import read_tabular_file
 from app.utils.serialization import to_jsonable
 
 
@@ -12,7 +13,7 @@ class CsvPreviewTool(BaseTool):
     async def run(self, payload: dict[str, object]) -> ToolResult:
         file_path = str(payload["file_path"])
         rows = int(payload.get("rows", 8))
-        df = pd.read_csv(file_path)
+        df = read_tabular_file(file_path)
         preview = to_jsonable(df.head(rows).to_dict(orient="records"))
         return ToolResult(
             tool_name=self.name,

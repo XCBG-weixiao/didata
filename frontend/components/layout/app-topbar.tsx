@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogOut, Settings2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,6 +20,7 @@ import { api } from "@/lib/api";
 export function AppTopbar({ title }: { title: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: me } = useQuery({
     queryKey: ["me"],
     queryFn: api.getMe,
@@ -27,8 +28,9 @@ export function AppTopbar({ title }: { title: string }) {
   const logoutMutation = useMutation({
     mutationFn: api.logout,
     onSuccess: () => {
+      queryClient.clear();
       toast.success("已退出登录");
-      router.push("/login");
+      router.replace("/login");
     },
     onError: (error: Error) => toast.error(error.message),
   });

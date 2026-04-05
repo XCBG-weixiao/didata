@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_DIR.parent
 STORAGE_DIR = BACKEND_DIR / "storage"
 DATABASE_FILE = STORAGE_DIR / "didata.db"
-DEFAULT_FERNET_KEY = "JjdGTmR1NFV4Qk53SWh2VXhuam5WU19OR1lJc1BvM2hLa2FURnV2WQ=="
+DEFAULT_FERNET_KEY = "42UGIwdusIICVUQSFPrczeIZG86s-tNsdGejdvLTSCw="
 
 
 class Settings(BaseSettings):

@@ -9,6 +9,7 @@ import pandas as pd
 
 from app.agent.schemas import ToolResult
 from app.agent.tools.base import BaseTool
+from app.utils.tabular import read_tabular_file
 from app.utils.serialization import to_jsonable
 
 matplotlib.use("Agg")
@@ -60,7 +61,7 @@ class PythonExecTool(BaseTool):
         except Exception as exc:
             return ToolResult(tool_name=self.name, success=False, summary="代码安全校验未通过。", error=str(exc))
 
-        df = pd.read_csv(file_path)
+        df = read_tabular_file(file_path)
         output_buffer = io.StringIO()
         def restricted_import(name: str, globals=None, locals=None, fromlist=(), level=0):
             if name not in ALLOWED_IMPORTS:

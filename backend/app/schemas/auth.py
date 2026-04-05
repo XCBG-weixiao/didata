@@ -6,6 +6,12 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+    display_name: str | None = None
+
+
 class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -16,3 +22,8 @@ class UserPublic(BaseModel):
 
 class AuthResponse(BaseModel):
     user: UserPublic
+
+
+class RegisterResponse(BaseModel):
+    user: UserPublic
+    message: str

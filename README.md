@@ -63,9 +63,11 @@ didata/
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activatee
+source .venv/bin/activate
+# windows ： .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 2. 前端

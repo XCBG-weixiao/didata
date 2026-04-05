@@ -1,3 +1,4 @@
+import asyncio
 import json
 from asyncio import Queue
 from typing import Any
@@ -279,6 +280,15 @@ class DataAnalysisAgent:
                     "content": final_answer,
                 },
             )
+        except asyncio.CancelledError:
+            ConversationService.update_message(
+                self.session,
+                assistant_message,
+                assistant_message.content,
+                "cancelled",
+            )
+            ConversationService.touch_conversation(self.session, self.conversation)
+            raise
         except Exception as exc:
             ConversationService.update_message(self.session, assistant_message, f"分析流程失败：{exc}", "error")
             await tracer.emit(
