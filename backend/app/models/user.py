@@ -11,3 +11,4 @@ class User(TimestampMixin, SQLModel, table=True):
     display_name: str = Field(default="管理员", max_length=128)
     password_hash: str
     is_active: bool = Field(default=True)
+    session_version: int = Field(default=0)

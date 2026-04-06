@@ -17,7 +17,8 @@ def login(payload: LoginRequest, response: Response, session: Session = Depends(
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误。")
 
-    token = create_access_token(str(user.id), {"username": user.username})
+    session_version = AuthService.begin_session(session, user)
+    token = create_access_token(str(user.id), {"username": user.username, "session_version": session_version})
     response.set_cookie(
         key=settings.jwt_cookie_name,
         value=token,

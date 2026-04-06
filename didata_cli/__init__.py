@@ -1,0 +1,2 @@
+"""didata CLI package."""
+

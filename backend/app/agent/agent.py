@@ -56,7 +56,8 @@ class DataAnalysisAgent:
                 "开始解析用户问题、会话上下文和可用数据源。",
                 {"conversation_id": self.conversation.id},
             )
-            selected_skills = self.skill_loader.match(context.user_prompt)
+            skill_hints = [context.csv_file_name] if context.csv_file_name else None
+            selected_skills = self.skill_loader.match(context.user_prompt, dataset_columns=skill_hints)
             selected_skills = self._ensure_baseline_skills(selected_skills, has_dataset=bool(context.csv_file_path))
             if not selected_skills:
                 fallback_skills = [self.skill_loader.get(slug) for slug in ["python-analysis", "insight-reporting"]]
@@ -327,7 +328,7 @@ class DataAnalysisAgent:
                     title="生成分析逻辑",
                     summary="产出 Python 分析代码、SQL 草案和图表目标。",
                     tools=[],
-                    skills=["python-analysis", "sql-generation", "chart-recommendation"],
+                    skills=["python-analysis", "sql-generation", "chart-visualization"],
                 )
             )
             steps.append(
@@ -336,7 +337,7 @@ class DataAnalysisAgent:
                     title="执行并产出图表",
                     summary="运行受限代码并生成表格、图表配置。",
                     tools=["python_exec_tool", "chart_spec_tool", "file_store_tool"],
-                    skills=["chart-recommendation"],
+                    skills=["chart-visualization"],
                 )
             )
         steps.append(
@@ -638,7 +639,7 @@ chart_hint = {'x': df.columns[0], 'y': df.columns[-1], 'kind': 'bar', 'title': '
             baseline_slugs = [
                 "data-cleaning",
                 "python-analysis",
-                "chart-recommendation",
+                "chart-visualization",
                 "sql-generation",
                 "insight-reporting",
             ]

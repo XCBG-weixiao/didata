@@ -17,6 +17,14 @@ class AuthService:
         return user
 
     @staticmethod
+    def begin_session(session: Session, user: User) -> int:
+        user.session_version += 1
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        return user.session_version
+
+    @staticmethod
     def register_user(
         session: Session,
         username: str,

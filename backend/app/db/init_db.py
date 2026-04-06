@@ -1,3 +1,4 @@
+from sqlalchemy import inspect, text
 from sqlmodel import SQLModel, Session, select
 
 from app.core.config import get_settings
@@ -6,8 +7,17 @@ from app.db.session import engine
 from app.models import Artifact, Conversation, Message, TraceEvent, User, UserSetting
 
 
+def ensure_schema_compatibility() -> None:
+    with engine.begin() as connection:
+        inspector = inspect(connection)
+        user_columns = {column["name"] for column in inspector.get_columns("users")} if inspector.has_table("users") else set()
+        if "session_version" not in user_columns:
+            connection.execute(text("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"))
+
+
 def init_db() -> None:
     SQLModel.metadata.create_all(engine)
+    ensure_schema_compatibility()
 
     settings = get_settings()
 

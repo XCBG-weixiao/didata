@@ -28,4 +28,8 @@ def get_current_user(
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户不存在或已停用。")
 
+    token_session_version = payload.get("session_version")
+    if token_session_version is None or int(token_session_version) != user.session_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="账号已在其他设备登录，请重新登录。")
+
     return user

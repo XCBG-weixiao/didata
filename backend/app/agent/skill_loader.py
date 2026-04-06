@@ -5,6 +5,8 @@ import yaml
 
 from app.agent.schemas import SkillDefinition, SkillMatch
 
+DISABLED_SKILL_SLUGS = {"chart-recommendation"}
+
 
 class SkillLoader:
     def __init__(self, skills_dir: Path | None = None) -> None:
@@ -17,6 +19,8 @@ class SkillLoader:
         self._skills.clear()
         for skill_file in sorted(self.skills_dir.glob("*/SKILL.md")):
             skill = self._parse_skill_file(skill_file)
+            if skill.slug in DISABLED_SKILL_SLUGS:
+                continue
             self._skills[skill.slug] = skill
 
     def list_skills(self) -> list[SkillDefinition]:
@@ -26,7 +30,8 @@ class SkillLoader:
         return self._skills.get(slug)
 
     def match(self, user_prompt: str, dataset_columns: list[str] | None = None, limit: int = 4) -> list[SkillMatch]:
-        searchable_text = " ".join([user_prompt, *(dataset_columns or [])]).lower()
+        dataset_columns = dataset_columns or []
+        searchable_text = " ".join([user_prompt, *dataset_columns]).lower()
         matches: list[SkillMatch] = []
 
         for skill in self._skills.values():
@@ -39,7 +44,14 @@ class SkillLoader:
                     score += 1.5
                     hits.append(str(keyword))
 
-            if dataset_columns and skill.slug in {"data-cleaning", "python-analysis", "chart-recommendation"}:
+            score += self._apply_skill_specific_boosts(skill.slug, searchable_text, dataset_columns, hits)
+
+            if dataset_columns and skill.slug in {
+                "data-cleaning",
+                "python-analysis",
+                "chart-visualization",
+                "minimax-xlsx",
+            }:
                 score += 0.75
                 hits.append("dataset")
 
@@ -58,6 +70,70 @@ class SkillLoader:
 
         ranked = sorted(matches, key=lambda item: item.score, reverse=True)
         return [item for item in ranked[:limit] if item.score >= 1.0]
+
+    def _apply_skill_specific_boosts(
+        self,
+        slug: str,
+        searchable_text: str,
+        dataset_columns: list[str],
+        hits: list[str],
+    ) -> float:
+        score = 0.0
+
+        def add_if_any(phrases: list[str], boost: float, label: str) -> None:
+            nonlocal score
+            if any(phrase in searchable_text for phrase in phrases):
+                score += boost
+                hits.append(label)
+
+        spreadsheet_signals = [
+            "excel",
+            "xlsx",
+            "xlsm",
+            ".xlsx",
+            ".xlsm",
+            "spreadsheet",
+            "worksheet",
+            "workbook",
+            "pivot table",
+            "formula",
+            "工作簿",
+            "工作表",
+            "电子表格",
+            "透视表",
+            "公式",
+        ]
+        chart_signals = [
+            "chart",
+            "visualization",
+            "dashboard",
+            "plot",
+            "graph",
+            "折线图",
+            "柱状图",
+            "饼图",
+            "散点图",
+            "趋势图",
+            "图表",
+            "可视化",
+            "仪表盘",
+            "看板",
+        ]
+        dataset_names = " ".join(dataset_columns).lower()
+
+        if slug == "minimax-xlsx":
+            add_if_any(spreadsheet_signals, 2.6, "spreadsheet")
+            if any(suffix in dataset_names for suffix in [".xlsx", ".xlsm", ".xls", ".csv", ".tsv"]):
+                score += 1.6
+                hits.append("file")
+
+        if slug == "chart-visualization":
+            add_if_any(chart_signals, 2.8, "chart")
+            if "chart_hint" in searchable_text or "echarts" in searchable_text:
+                score += 1.0
+                hits.append("chart-spec")
+
+        return score
 
     def _parse_skill_file(self, path: Path) -> SkillDefinition:
         raw_text = path.read_text(encoding="utf-8")

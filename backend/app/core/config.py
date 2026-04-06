@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     jwt_cookie_name: str = "didata_token"
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    cors_origin_regex: str = (
+        r"^https?://"
+        r"(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)"
+        r"(:\d+)?$"
+    )
 
     database_url: str = f"sqlite:///{DATABASE_FILE.as_posix()}"
     storage_dir: str = str(STORAGE_DIR)
